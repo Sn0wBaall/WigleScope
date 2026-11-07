@@ -4,9 +4,9 @@
 
 ## Español
 
-Dashboard **local e interactivo** para tus datos de **WiGLE** (la app de Android que mapea redes WiFi/Bluetooth con GPS). Abre tu base de datos y convierte tus observaciones en un mapa con estadísticas. Los archivos se procesan en el navegador, no se envían a Flask.
-
 ![stack](https://img.shields.io/badge/React%2018-Vite%205-6366f1) ![sql.js](https://img.shields.io/badge/sqlite-WASM-3b82f6) ![leaflet](https://img.shields.io/badge/Leaflet-mapa-10b981)
+
+Dashboard **local e interactivo** para tus datos de **WiGLE** (la app de Android que mapea redes WiFi/Bluetooth con GPS). Abre tu base de datos y convierte tus observaciones en un mapa con estadísticas. Los archivos se procesan en el navegador, no se envían a Flask.
 
 ### ¿Qué hace?
 
