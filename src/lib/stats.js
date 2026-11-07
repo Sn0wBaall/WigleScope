@@ -1,0 +1,118 @@
+// Agregaciones para las tarjetas y gráficas
+
+import { normalizeAuth, formatDay } from './wigle.js';
+
+export function computeStats(networks) {
+  const total = networks.length;
+
+  let uniqueSSIDs = 0;
+  let wifi = 0;
+  let bt = 0;
+  let other = 0;
+  let rssiSum = 0;
+  let rssiCount = 0;
+  let minFirst = Infinity;
+  let maxLast = -Infinity;
+  let anyDate = false;
+
+  const ssidCounts = new Map();
+  const securityCounts = new Map();
+  const channelCounts = new Map();
+  const perDay = new Map();
+
+  for (const n of networks) {
+    if (n.type === 'BT') bt++;
+    else if (n.type === 'WIFI') wifi++;
+    else other++;
+
+    if (n.ssid) {
+      const key = n.ssid.toUpperCase();
+      ssidCounts.set(key, (ssidCounts.get(key) || 0) + 1);
+      if (ssidCounts.get(key) === 1) uniqueSSIDs++;
+    }
+
+    const sec = normalizeAuth(n.auth);
+    securityCounts.set(sec, (securityCounts.get(sec) || 0) + 1);
+
+    if (n.channel != null) {
+      const ch = String(n.channel);
+      channelCounts.set(ch, (channelCounts.get(ch) || 0) + 1);
+    }
+
+    if (n.rssi != null) {
+      rssiSum += n.rssi;
+      rssiCount++;
+    }
+
+    if (n.firstSeen) {
+      anyDate = true;
+      if (n.firstSeen < minFirst) minFirst = n.firstSeen;
+      const day = formatDay(n.firstSeen);
+      perDay.set(day, (perDay.get(day) || 0) + 1);
+    }
+    if (n.lastSeen && n.lastSeen > maxLast) maxLast = n.lastSeen;
+  }
+
+  const topSSIDs = [...ssidCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([ssid, count]) => ({ ssid, count }));
+
+  const security = [...securityCounts.entries()]
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
+
+  const channels = [...channelCounts.entries()]
+    .map(([ch, value]) => ({ channel: Number(ch), value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 14);
+
+  const timeline = [...perDay.entries()]
+    .map(([day, value]) => ({ day, value }))
+    .sort((a, b) => (a.day < b.day ? -1 : 1));
+
+  return {
+    total,
+    uniqueSSIDs,
+    wifi,
+    bt,
+    other,
+    avgRssi: rssiCount ? rssiSum / rssiCount : null,
+    minFirst: anyDate ? minFirst : null,
+    maxLast: maxLast !== -Infinity ? maxLast : null,
+    topSSIDs,
+    security,
+    channels,
+    timeline,
+  };
+}
+
+// Filtros en vivo
+export function applyFilters(networks, f) {
+  const q = (f.q || '').trim().toLowerCase();
+  // shortcut: SSIDs que contienen comas no pueden excluirse por separado; usar etiquetas si hace falta.
+  const excludedSsids = new Set((f.excludeSsid || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
+  const secs = f.securities;
+  const channel = f.channel;
+  const minRssi = f.minRssi;
+  // -95 dBm (o nulo) significa "sin límite": se muestran TODAS las señales,
+  // incluidas las más débiles que la app WiGLE también registra.
+  const noRssiLimit = minRssi == null || minRssi <= -95;
+
+  return networks.filter((n) => {
+    if (excludedSsids.has(n.ssid?.trim().toLowerCase())) return false;
+    if (f.hideHidden && !n.ssid?.trim()) return false;
+    if (f.types?.size && !f.types.has(n.type)) return false;
+    if (q) {
+      const hay = `${n.ssid} ${n.mac}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (secs && secs.size > 0) {
+      const sec = normalizeAuth(n.auth);
+      if (!secs.has(sec)) return false;
+    }
+    if (channel != null && n.channel !== channel) return false;
+    if (!noRssiLimit && (n.rssi == null || n.rssi < minRssi)) return false;
+    return true;
+  });
+}

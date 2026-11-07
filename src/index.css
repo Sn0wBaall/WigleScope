@@ -1,0 +1,191 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * { scrollbar-width: thin; scrollbar-color: #3a4150 #11151d; }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track { background: #11151d; }
+  *::-webkit-scrollbar-thumb { background: #3a4150; border-radius: 3px; }
+  *::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+
+  ::selection { background: rgba(99, 102, 241, 0.35); color: #fff; }
+
+  html, body, #root { height: 100%; }
+  html { scroll-padding-block-start: 6rem; }
+
+  body {
+    @apply bg-dark-900 text-gray-200 font-sans antialiased;
+  }
+
+  .app-shell {
+    background-image: radial-gradient(ellipse at 80% 5%, rgba(99, 102, 241, 0.09), transparent 44%),
+      linear-gradient(rgba(129, 140, 248, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(129, 140, 248, 0.025) 1px, transparent 1px);
+    background-size: auto, 48px 48px, 48px 48px;
+  }
+
+  input, select {
+    @apply bg-dark-700 border border-dark-500 text-gray-200 rounded-md px-3 py-1.5 text-sm
+           focus-visible:ring-2 focus-visible:ring-accent-light focus-visible:border-accent-light;
+  }
+
+  :is(button, a, input, select):focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  input[type='range'] {
+    @apply accent-accent;
+  }
+  input[type='checkbox'] {
+    @apply w-4 h-4 p-0 accent-accent;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-dark-700 border border-dark-500 rounded-md p-5;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+  }
+  .eyebrow {
+    @apply text-xs font-mono font-medium uppercase tracking-[0.14em] text-accent-light;
+  }
+  .stat-value {
+    @apply text-2xl font-semibold font-mono text-white;
+  }
+  .stat-label {
+    @apply text-[11px] text-gray-300 uppercase tracking-wider font-medium mt-1;
+  }
+  .btn-primary {
+     @apply bg-accent-dark text-white font-semibold px-5 py-2.5 rounded-md;
+  }
+  .btn-ghost {
+     @apply bg-dark-600 text-gray-200 border border-dark-500 px-4 py-2 rounded-md text-sm;
+  }
+  .chip {
+    @apply px-3 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer
+            select-none;
+  }
+  .chip-active {
+    @apply bg-accent/20 border-accent/60 text-accent-light;
+  }
+  .chip-inactive {
+    @apply bg-dark-700 border-dark-500 text-gray-300 hover:text-gray-200;
+  }
+}
+
+@media (hover: hover) {
+  .btn-primary:hover { background: #6366f1; }
+  .btn-ghost:hover { background: #1e242f; }
+}
+
+/* ------- Leaflet (mapa) ------- */
+.leaflet-overlay-pane { z-index: 650; }
+
+.leaflet-container {
+  background: #11151d;
+  font-family: inherit;
+  border-radius: 0.75rem;
+}
+
+.leaflet-control-attribution {
+  background: #11151d !important;
+  color: #d1d5db !important;
+  font-size: 11px !important;
+}
+.leaflet-control-attribution a { color: #a5b4fc !important; }
+
+.leaflet-popup-content-wrapper {
+  background: #161b23;
+  color: #e5e7eb;
+  border: 1px solid #272e3a;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+.leaflet-popup-content { margin: 12px 16px; line-height: 1.45; }
+.leaflet-popup-tip { background: #161b23; border: 1px solid #272e3a; }
+.leaflet-popup-close-button { color: #9ca3af !important; font-size: 18px !important; padding: 6px 8px 0 0 !important; }
+.leaflet-popup-close-button:hover { color: #fff !important; }
+
+.leaflet-bar a {
+  background: #1e242f !important;
+  color: #cbd5e1 !important;
+  border-bottom: 1px solid #272e3a !important;
+}
+.leaflet-bar a:hover { background: #272e3a !important; color: #fff !important; }
+
+/* Clúster custom (indigo) */
+.cluster-icon {
+  background: rgba(99, 102, 241, 0.9);
+  color: #fff;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.45);
+  transform-origin: center;
+}
+
+.leaflet-marker-icon:focus-visible .cluster-icon { transform: scale(1.3); }
+
+.network-marker {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.network-marker:focus-visible { transform: scale(1.8); }
+
+/* Marcador default (usado al hacer spiderfy de clústeres en zoom máximo) */
+.dot-marker {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #818cf8;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  transform-origin: center;
+}
+
+.leaflet-marker-icon:focus-visible .dot-marker { transform: scale(1.5); }
+
+/* El marcador activo destaca sin ocultar el resto del mapa. */
+.leaflet-container:has(.leaflet-marker-icon:focus-visible) .network-marker,
+.leaflet-container:has(.leaflet-marker-icon:focus-visible) .leaflet-marker-icon:not(:focus-visible),
+.leaflet-container:has(.network-marker:focus-visible) .network-marker:not(:focus-visible),
+.leaflet-container:has(.network-marker:focus-visible) .leaflet-marker-icon { opacity: 0.25; }
+.leaflet-container:has(.network-marker:focus-visible) .leaflet-overlay-pane { z-index: 650; }
+
+@media (hover: hover) {
+  .leaflet-marker-icon:hover .cluster-icon { transform: scale(1.3); }
+  .network-marker:hover { transform: scale(1.8); }
+  .leaflet-marker-icon:hover .dot-marker { transform: scale(1.5); }
+  .leaflet-container:has(.leaflet-marker-icon:hover) .network-marker,
+  .leaflet-container:has(.leaflet-marker-icon:hover) .leaflet-marker-icon:not(:hover),
+  .leaflet-container:has(.network-marker:hover) .network-marker:not(:hover),
+  .leaflet-container:has(.network-marker:hover) .leaflet-marker-icon { opacity: 0.25; }
+  .leaflet-container:has(.network-marker:hover) .leaflet-overlay-pane { z-index: 650; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cluster-icon, .dot-marker, .network-marker, .leaflet-marker-icon { transition: transform 150ms ease-out, opacity 150ms ease-out; }
+}
+
+/* Leyenda del mapa */
+.map-legend {
+  @apply absolute bottom-6 right-3 z-[1000] bg-dark-800/90 border border-dark-500
+          rounded-lg px-3 py-2 text-[11px] text-gray-300 backdrop-blur;
+}
+
+@media (max-width: 639px) {
+  .map-legend {
+    position: static;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: #11151d;
+    backdrop-filter: none;
+  }
+}
