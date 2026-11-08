@@ -20,7 +20,7 @@ Dashboard **local e interactivo** para tus datos de **WiGLE** (la app de Android
   - 3 bases de mapa: oscuro / calles / satélite
   - Botón "ver en el mapa" desde la tabla
 - **Estadísticas y gráficas**: total de redes, SSIDs únicos, split WiFi/Bluetooth, RSSI promedio, rango de fechas, seguridad (WPA/WPA2/WPA3/WEP/abierta), canales más usados, top SSIDs y actividad por día
-- **Filtros en vivo**: búsqueda por SSID/MAC, exclusión de varios SSID exactos separados por comas (útil para ignorar redes mesh), tipo (WiFi/BT/Celular), seguridad, canal y RSSI mínimo (en -95 dBm = "todos", sin límite)
+- **Filtros en vivo**: búsqueda por SSID/MAC y exclusión de SSID separados por comas (nombre exacto o patrones con `*`, como `Totalplay*`), tipo (WiFi/BT/Celular), seguridad, canal y RSSI mínimo (en -95 dBm = "todos", sin límite)
 - **Tabla** ordenable y paginada de todas las redes
 
 Los filtros se aplican al pulsar Enter o el botón «Aplicar filtros»; no se recalcula el mapa mientras escribes.
@@ -118,7 +118,7 @@ A **local, interactive dashboard** for your **WiGLE** data (the Android app that
   - Three base maps: dark, streets, and satellite
   - A “view on map” button in the table
 - **Statistics and charts**: network totals, unique SSIDs, WiFi/Bluetooth counts, average RSSI, date range, security (WPA/WPA2/WPA3/WEP/open), popular channels, top SSIDs, and daily activity
-- **Live filters**: SSID/MAC search, exclusion of multiple exact SSIDs separated by commas (useful for ignoring mesh networks), network type (WiFi/BT/cellular), security, channel, and minimum RSSI (-95 dBm means no limit)
+- **Live filters**: SSID/MAC search and exclusion of comma-separated SSIDs (exact names or `*` patterns such as `Totalplay*`), network type (WiFi/BT/cellular), security, channel, and minimum RSSI (-95 dBm means no limit)
 - A sortable, paginated **network table**
 
 Filters take effect when you press Enter or select “Apply filters”; typing does not recalculate the map.

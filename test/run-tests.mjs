@@ -323,6 +323,31 @@ console.log('\n[4] Stats y filtros');
     applyFilters(mesh, { ...base, excludeSsid: ' , , ' }).length === mesh.length);
   check('excluir SSID se combina con RSSI y con la búsqueda normal',
     applyFilters(mesh, { ...base, excludeSsid: 'MiMesh', q: 'invitados', minRssi: -60 }).map((n) => n.mac).join() === '03');
+  const patterned = [
+    { ssid: 'Totalplay_123', mac: 'AA:01' },
+    { ssid: 'totalplay5G', mac: 'AA:02' },
+    { ssid: 'Mi.Totalplay(5G)', mac: 'BB:03' },
+    { ssid: 'Totalplay', mac: 'BB:04' },
+    { ssid: 'Otro', mac: 'CC:05' },
+    { ssid: '', mac: 'CC:06' },
+  ];
+  check('exclusión con * al inicio, final e interior, sin ocultar SSID vacíos',
+    applyFilters(patterned, { ...base, excludeSsid: 'totalplay*, Mi.*(5G)' }).map((n) => n.mac).join() === 'CC:05,CC:06');
+  check('los caracteres de regex son literales en patrones SSID',
+    applyFilters(patterned, { ...base, excludeSsid: 'Mi.*(5G)' }).map((n) => n.mac).join() === 'AA:01,AA:02,BB:04,CC:05,CC:06');
+  check('búsqueda con * en SSID y MAC, sin cambiar búsqueda por subcadena',
+    applyFilters(patterned, { ...base, q: 'totalplay*' }).map((n) => n.mac).join() === 'AA:01,AA:02,BB:04' &&
+    applyFilters(patterned, { ...base, q: 'AA:*' }).map((n) => n.mac).join() === 'AA:01,AA:02' &&
+    applyFilters(patterned, { ...base, q: 'totalplay' }).length === 4);
+  const spaced = [
+    { ssid: 'Totalplay  Casa', mac: '01' },
+    { ssid: 'Totalplay\tCasa 5G', mac: '02' },
+    { ssid: 'TotalplayVecino', mac: '03' },
+  ];
+  check('SSID con espacios repetidos o tabulaciones coincide en exclusión y búsqueda',
+    applyFilters(spaced, { ...base, excludeSsid: 'Totalplay Casa*' }).map((n) => n.mac).join() === '03' &&
+    applyFilters(spaced, { ...base, q: 'Totalplay Casa*' }).map((n) => n.mac).join() === '01,02' &&
+    applyFilters(spaced, { ...base, q: 'Totalplay Casa' }).map((n) => n.mac).join() === '01,02');
   check('SSID ocultos visibles por defecto', applyFilters(withHidden, base).length === 3);
   check('ocultar SSID vacíos y espacios',
     applyFilters(withHidden, { ...base, hideHidden: true }).map((n) => n.ssid).join() === 'Visible');

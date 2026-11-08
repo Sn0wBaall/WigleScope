@@ -87,11 +87,22 @@ export function computeStats(networks) {
   };
 }
 
+function normalizeSpaces(value) {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
+function wildcard(pattern) {
+  return new RegExp(`^${pattern.split('*').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i');
+}
+
 // Filtros en vivo
 export function applyFilters(networks, f) {
-  const q = (f.q || '').trim().toLowerCase();
+  const q = normalizeSpaces(f.q || '').toLowerCase();
   // shortcut: SSIDs que contienen comas no pueden excluirse por separado; usar etiquetas si hace falta.
-  const excludedSsids = new Set((f.excludeSsid || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
+  const excludedSsids = (f.excludeSsid || '').split(',').map((s) => normalizeSpaces(s).toLowerCase()).filter(Boolean);
+  const exactSsids = new Set(excludedSsids.filter((s) => !s.includes('*')));
+  const ssidPatterns = excludedSsids.filter((s) => s.includes('*')).map(wildcard);
+  const searchPattern = q.includes('*') ? wildcard(q) : null;
   const secs = f.securities;
   const channel = f.channel;
   const minRssi = f.minRssi;
@@ -100,12 +111,13 @@ export function applyFilters(networks, f) {
   const noRssiLimit = minRssi == null || minRssi <= -95;
 
   return networks.filter((n) => {
-    if (excludedSsids.has(n.ssid?.trim().toLowerCase())) return false;
+    const ssid = normalizeSpaces(n.ssid || '');
+    if (exactSsids.has(ssid.toLowerCase()) || (ssid && ssidPatterns.some((pattern) => pattern.test(ssid)))) return false;
     if (f.hideHidden && !n.ssid?.trim()) return false;
     if (f.types?.size && !f.types.has(n.type)) return false;
     if (q) {
-      const hay = `${n.ssid} ${n.mac}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+      const hay = `${ssid} ${n.mac}`.toLowerCase();
+      if (searchPattern ? !searchPattern.test(ssid) && !searchPattern.test(n.mac || '') : !hay.includes(q)) return false;
     }
     if (secs && secs.size > 0) {
       const sec = normalizeAuth(n.auth);

@@ -80,7 +80,7 @@ export default function Filters({ networks, filters, onApply, filteredCount }) {
           id="buscar-redes"
           type="search"
           className="w-full pl-9 text-base sm:text-sm"
-          placeholder={t('Ej. MiRed o 00:11:22')}
+          placeholder={t('Ej. Totalplay* o 00:11:22')}
           value={draft.q}
           onChange={(e) => update({ q: e.target.value })}
         />
@@ -94,11 +94,11 @@ export default function Filters({ networks, filters, onApply, filteredCount }) {
           id="filtrar-ssid"
           type="search"
           className="w-full mt-1.5 text-base sm:text-sm"
-          placeholder={t('Ej. MiRedMesh, Casa_5G')}
+          placeholder={t('Ej. Totalplay*, Casa_5G')}
           value={draft.excludeSsid}
           onChange={(e) => update({ excludeSsid: e.target.value })}
         />
-        <p className="mt-1 text-xs text-gray-400">{t('Separa los SSID con comas. Solo se ocultan los nombres exactos.')}</p>
+        <p className="mt-1 text-xs text-gray-400">{t('Separa los SSID con comas. Usa * para cualquier parte del nombre; sin * se excluye el nombre exacto.')}</p>
       </div>
 
       {/* Tipo */}
