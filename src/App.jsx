@@ -44,6 +44,7 @@ export default function App() {
   };
   const [data, setData] = useState(null); // {kind, table, totalRows, truncated, skipped, networks, error?}
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState(null);
   const fileInput = useRef(null);
   const changeButton = useRef(null);
@@ -59,16 +60,33 @@ export default function App() {
 
   const handleImport = useCallback(async (file) => {
     setLoading(true);
+    setProgress(null);
     setError(null);
     try {
-      const { importFile } = await import('./lib/import.js');
-      const result = await importFile(file);
+      const result = await new Promise((resolve, reject) => {
+        const worker = new Worker(new URL('./lib/import-worker.js', import.meta.url), { type: 'module' });
+        worker.onmessage = ({ data }) => {
+          if (data.progress != null) {
+            setProgress(data.progress);
+            return;
+          }
+          worker.terminate();
+          if (data.error) reject(new Error(data.error));
+          else resolve(data.result);
+        };
+        worker.onerror = (event) => {
+          worker.terminate();
+          reject(new Error(event.message || 'No se pudo leer el archivo.'));
+        };
+        worker.postMessage(file);
+      });
       datasetId.current += 1;
       setData(result);
     } catch (e) {
       console.error(e);
       setError(e.message || 'No se pudo leer el archivo.');
     } finally {
+      setProgress(null);
       setLoading(false);
     }
   }, []);
@@ -161,6 +179,7 @@ export default function App() {
               onFile={handleImport}
               onSample={handleSample}
               loading={loading}
+              progress={progress}
               error={error}
             />
           </div>
@@ -189,6 +208,11 @@ export default function App() {
             <Loader2 size={40} className="text-accent-light motion-safe:animate-spin" aria-hidden="true" />
             <p className="text-lg font-semibold text-white">{t('Leyendo el nuevo archivo…')}</p>
             <p className="text-sm text-gray-300">{t('Los datos anteriores se conservan hasta que termine la lectura.')}</p>
+            <div className="w-full flex items-center justify-between gap-3 text-xs text-gray-300">
+              <span>{t('Progreso de lectura')}</span>
+              {progress != null && <span className="font-mono tabular-nums text-accent-light">{progress}%</span>}
+            </div>
+            <progress aria-label={t('Progreso de lectura')} value={progress ?? undefined} max="100" className="processing-progress w-full" />
           </div>
         </div>
       )}

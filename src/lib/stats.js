@@ -109,12 +109,16 @@ export function applyFilters(networks, f) {
   // -95 dBm (o nulo) significa "sin límite": se muestran TODAS las señales,
   // incluidas las más débiles que la app WiGLE también registra.
   const noRssiLimit = minRssi == null || minRssi <= -95;
+  const hasSsids = exactSsids.size > 0 || ssidPatterns.length > 0;
+  if (!hasSsids && !f.hideHidden && !f.types?.size && !q && !secs?.size && channel == null && noRssiLimit) return networks;
 
   return networks.filter((n) => {
-    const ssid = normalizeSpaces(n.ssid || '');
-    if (exactSsids.has(ssid.toLowerCase()) || (ssid && ssidPatterns.some((pattern) => pattern.test(ssid)))) return false;
-    if (f.hideHidden && !n.ssid?.trim()) return false;
     if (f.types?.size && !f.types.has(n.type)) return false;
+    if (channel != null && n.channel !== channel) return false;
+    if (!noRssiLimit && (n.rssi == null || n.rssi < minRssi)) return false;
+    if (f.hideHidden && !n.ssid?.trim()) return false;
+    const ssid = (hasSsids || q) ? normalizeSpaces(n.ssid || '') : '';
+    if (hasSsids && (exactSsids.has(ssid.toLowerCase()) || (ssid && ssidPatterns.some((pattern) => pattern.test(ssid))))) return false;
     if (q) {
       const hay = `${ssid} ${n.mac}`.toLowerCase();
       if (searchPattern ? !searchPattern.test(ssid) && !searchPattern.test(n.mac || '') : !hay.includes(q)) return false;
@@ -123,8 +127,6 @@ export function applyFilters(networks, f) {
       const sec = normalizeAuth(n.auth);
       if (!secs.has(sec)) return false;
     }
-    if (channel != null && n.channel !== channel) return false;
-    if (!noRssiLimit && (n.rssi == null || n.rssi < minRssi)) return false;
     return true;
   });
 }

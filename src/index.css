@@ -73,6 +73,28 @@
   .chip-inactive {
     @apply bg-dark-700 border-dark-500 text-gray-300 hover:text-gray-200;
   }
+  .processing-progress {
+    display: block;
+    height: 10px;
+    appearance: none;
+    overflow: hidden;
+    border: 1px solid #272e3a;
+    border-radius: 9999px;
+    background: #1e242f;
+  }
+  .processing-progress::-webkit-progress-bar { background: #1e242f; }
+  .processing-progress:indeterminate,
+  .processing-progress:indeterminate::-webkit-progress-bar {
+    background: linear-gradient(90deg, #1e242f, #6366f1, #1e242f);
+  }
+  .processing-progress::-webkit-progress-value {
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #6366f1, #818cf8);
+  }
+  .processing-progress::-moz-progress-bar {
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #6366f1, #818cf8);
+  }
 }
 
 @media (hover: hover) {
@@ -81,8 +103,6 @@
 }
 
 /* ------- Leaflet (mapa) ------- */
-.leaflet-overlay-pane { z-index: 650; }
-
 .leaflet-container {
   background: #11151d;
   font-family: inherit;
@@ -139,39 +159,23 @@
 }
 .network-marker:focus-visible { transform: scale(1.8); }
 
-/* Marcador default (usado al hacer spiderfy de clústeres en zoom máximo) */
-.dot-marker {
-  width: 12px;
-  height: 12px;
-  border-radius: 9999px;
-  background: #818cf8;
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  transform-origin: center;
-}
-
-.leaflet-marker-icon:focus-visible .dot-marker { transform: scale(1.5); }
-
 /* El marcador activo destaca sin ocultar el resto del mapa. */
 .leaflet-container:has(.leaflet-marker-icon:focus-visible) .network-marker,
 .leaflet-container:has(.leaflet-marker-icon:focus-visible) .leaflet-marker-icon:not(:focus-visible),
 .leaflet-container:has(.network-marker:focus-visible) .network-marker:not(:focus-visible),
 .leaflet-container:has(.network-marker:focus-visible) .leaflet-marker-icon { opacity: 0.25; }
-.leaflet-container:has(.network-marker:focus-visible) .leaflet-overlay-pane { z-index: 650; }
 
 @media (hover: hover) {
   .leaflet-marker-icon:hover .cluster-icon { transform: scale(1.3); }
   .network-marker:hover { transform: scale(1.8); }
-  .leaflet-marker-icon:hover .dot-marker { transform: scale(1.5); }
   .leaflet-container:has(.leaflet-marker-icon:hover) .network-marker,
   .leaflet-container:has(.leaflet-marker-icon:hover) .leaflet-marker-icon:not(:hover),
   .leaflet-container:has(.network-marker:hover) .network-marker:not(:hover),
   .leaflet-container:has(.network-marker:hover) .leaflet-marker-icon { opacity: 0.25; }
-  .leaflet-container:has(.network-marker:hover) .leaflet-overlay-pane { z-index: 650; }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .cluster-icon, .dot-marker, .network-marker, .leaflet-marker-icon { transition: transform 150ms ease-out, opacity 150ms ease-out; }
+  .cluster-icon, .network-marker, .leaflet-marker-icon { transition: transform 150ms ease-out, opacity 150ms ease-out; }
 }
 
 /* Leyenda del mapa */

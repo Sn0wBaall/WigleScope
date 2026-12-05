@@ -21,6 +21,8 @@ import {
 import { computeStats, applyFilters } from '../src/lib/stats.js';
 import { generateSample, importSample } from '../src/lib/sample.js';
 import { readRows } from '../src/lib/sqlite-rows.js';
+import { forEachRow } from '../src/lib/sqlite-rows.js';
+import { importCsv } from '../src/lib/csv.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'wiglescope-test-'));
@@ -135,6 +137,14 @@ console.log('\n[1] Import SQLite');
   const bytes = db.export();
   const limited = readRows(db, 'wifi', 3);
   check('SQLite limita filas antes de cargarlas', limited.rows.length === 3 && limited.columns.includes('bssid'));
+  const visited = [];
+  forEachRow(db, 'wifi', 3, (row) => visited.push(row.bssid));
+  check('SQLite recorre las filas sin materializar la tabla completa', visited.length === 3 && visited[0] === limited.rows[0][0]);
+  db.run('CREATE VIEW many_rows AS WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM nums WHERE n < 5001) SELECT n FROM nums');
+  const updates = [];
+  let counted = 0;
+  forEachRow(db, 'many_rows', 5001, () => { counted++; }, (n) => updates.push(n));
+  check('SQLite informa progreso sin alterar el límite de filas', counted === 5001 && updates.join() === '5000');
   db.close();
   fs.writeFileSync(path.join(TMP, 'wigle.db'), Buffer.from(bytes));
 
@@ -261,6 +271,17 @@ console.log('\n[2] Import CSV (export wigle.net)');
   check('fechas "2024-03-xx hh:mm:ss" parseadas', withDates.length === 30 && withDates.every((n) => n.firstSeen > 1.7e12));
   check('canales numéricos', nets.filter((n) => n.channel != null).length === 30);
   check('los 5 primeros tienen auth', nets.slice(0, 5).every((n) => n.auth));
+  const streamed = await importCsv('\uFEFF  # comentario inicial\nMAC,SSID,CurrentLatitude,CurrentLongitude\n' +
+    'aa,Red,19,-99\n'.repeat(80000) + '  # comentario entre filas,con coma\nbb,,999,-99\n');
+  check('CSV por bloques conserva esquema, filas y descartes',
+    streamed.totalRows === 80001 && streamed.networks.length === 80000 &&
+    streamed.skipped === 1 && streamed.withSsids === 80000 && !streamed.truncated);
+  try {
+    await importCsv('Columna,Otra\nvalor,valor\n');
+    check('CSV inválido informa error', false);
+  } catch {
+    check('CSV inválido informa error', true);
+  }
 }
 
 // ============ 3. normalizeAuth / normalizeType / freqToChannel ============
@@ -301,6 +322,7 @@ console.log('\n[4] Stats y filtros');
   check('filtro minRssi', fRssi.every((n) => n.rssi >= -60) && fRssi.length < nets.length);
   const fAllRssi = applyFilters(nets, { q: '', types: new Set(), securities: new Set(), channel: null, minRssi: -95 });
   check('minRssi -95 = "todos" (sin límite)', fAllRssi.length === nets.length, String(fAllRssi.length));
+  check('sin filtros evita copiar todas las redes', fAllRssi === nets);
   const fQ = applyFilters(nets, { q: 'infinitum', types: new Set(), securities: new Set(), channel: null, minRssi: -95 });
   check('búsqueda por SSID', fQ.every((n) => n.ssid.toUpperCase().includes('INFINITUM')));
   const withHidden = [

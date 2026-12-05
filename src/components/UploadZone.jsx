@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { UploadCloud, Database, Loader2, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../lib/language.jsx';
 
-export default function UploadZone({ onFile, onSample, loading, error }) {
+export default function UploadZone({ onFile, onSample, loading, progress, error }) {
   const t = useLanguage();
   const [dragOver, setDragOver] = useState(false);
 
@@ -58,6 +58,11 @@ export default function UploadZone({ onFile, onSample, loading, error }) {
           <div role="status" className="flex flex-col items-center gap-3">
             <Loader2 size={40} className="text-accent-light motion-safe:animate-spin" aria-hidden="true" />
             <p className="text-gray-300">{t('Leyendo y analizando tu base de datos…')}</p>
+            <div className="w-full max-w-xs flex items-center justify-between gap-3 text-xs text-gray-300">
+              <span>{t('Progreso de lectura')}</span>
+              {progress != null && <span className="font-mono tabular-nums text-accent-light">{progress}%</span>}
+            </div>
+            <progress aria-label={t('Progreso de lectura')} value={progress ?? undefined} max="100" className="processing-progress w-full max-w-xs" />
             <p className="text-xs text-gray-500 font-mono">
               {t('SQLite en WebAssembly · puede tardar unos segundos en DBs grandes')}
             </p>

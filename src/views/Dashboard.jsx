@@ -85,7 +85,7 @@ export default function Dashboard({ data }) {
           </span>
         )}
         {skipped > 0 && <span>{fmtInt(skipped)} {t('sin coordenadas válidas')}</span>}
-        <span className="text-emerald-300">{fmtInt(networks.length)} {t('redes en el mapa')}</span>
+        <span className="text-emerald-300">{fmtInt(networks.length)} {t('redes procesadas')}</span>
         {data.kind !== 'sample' && (
           <span className="ml-auto hidden md:inline text-gray-500">
             {t('archivo procesado en el navegador')}

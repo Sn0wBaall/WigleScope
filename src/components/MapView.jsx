@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet';
-import MarkerClusterGroup from 'react-leaflet-cluster';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { MapContainer, TileLayer, useMap } from 'react-leaflet';
+import 'react-leaflet-cluster';
 import L from 'leaflet';
 import { formatDate, fmtRssi, fmtInt } from '../lib/wigle.js';
 import { useLanguage } from '../lib/language.jsx';
@@ -25,10 +26,14 @@ const COLOR_CELL = '#f59e0b';
 
 function FitBounds({ points }) {
   const map = useMap();
+  const bounds = useMemo(() => {
+    const box = L.latLngBounds([]);
+    for (const p of points) box.extend([p.lat, p.lng]);
+    return box;
+  }, [points]);
   useEffect(() => {
-    if (!points.length) return;
-    map.fitBounds(points.map((p) => [p.lat, p.lng]), { padding: [28, 28], maxZoom: 16 });
-  }, [points, map]);
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 16 });
+  }, [bounds, map]);
   return null;
 }
 
@@ -44,7 +49,7 @@ function FlyTo({ focus }) {
 
 const createClusterIcon = (cluster) => {
   const count = cluster.getChildCount();
-  const size = count > 1000 ? 52 : count > 100 ? 44 : 34;
+  const size = count > 1000 ? 56 : count > 100 ? 48 : 40;
   const r = size / 2;
   return L.divIcon({
     html: `<div class="cluster-icon" style="width:${size}px;height:${size}px;">${fmtInt(count)}</div>`,
@@ -53,16 +58,6 @@ const createClusterIcon = (cluster) => {
     iconAnchor: L.point(r, r),
   });
 };
-
-// Los marcadores que crea Leaflet por defecto (p. ej. al hacer spiderfy de un
-// clúster en zoom máximo) usarían el PNG roto del icono default con bundlers.
-// Les asignamos un hint estilizado acorde al tema.
-L.Marker.prototype.options.icon = L.divIcon({
-  className: '',
-  html: '<div class="dot-marker"></div>',
-  iconSize: L.point(12, 12),
-  iconAnchor: L.point(6, 6),
-});
 
 function popupTypeColor(n) {
   if (n.type === 'BT') return 'text-purple-400';
@@ -101,9 +96,168 @@ function NetworkPopup({ n }) {
   );
 }
 
+function NetworkMarkers({ networks, onProgress }) {
+  const map = useMap();
+  const [popup, setPopup] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    let timer;
+    let position = 0;
+    let open = null;
+    // shortcut: Canvas no permite tabular por cada punto; la tabla sigue accesible, virtualizar marcadores si se requiere foco en el mapa.
+    const renderer = networks.length > 5000 ? L.canvas() : undefined;
+    const group = L.markerClusterGroup({
+      maxClusterRadius: 60,
+      showCoverageOnHover: false,
+      zoomToBoundsOnClick: false,
+      spiderfyOnMaxZoom: false,
+      iconCreateFunction: createClusterIcon,
+    });
+    map.addLayer(group);
+
+    const showPopup = (marker) => {
+      const element = document.createElement('div');
+      const layer = L.popup({ minWidth: 230 }).setLatLng(marker.getLatLng()).setContent(element);
+      map.openPopup(layer);
+      setPopup({ element, network: marker.network, layer });
+    };
+    const closeCluster = (restore = true) => {
+      if (!open) return;
+      const { members, rendered, timer: openTimer, center, zoom } = open;
+      open = null;
+      clearTimeout(openTimer);
+      for (const marker of rendered) {
+        marker.off('click', onMarkerClick);
+        map.removeLayer(marker);
+      }
+      group.addLayers(members);
+      onProgress(position);
+      map.closePopup();
+      if (restore) map.setView(center, zoom);
+    };
+    const onMarkerClick = ({ target }) => showPopup(target);
+    const openCluster = ({ layer }) => {
+      const members = layer.getAllChildMarkers();
+      if (!members.length) return;
+      const clusterBounds = layer.getBounds();
+      closeCluster(false);
+      open = { members, rendered: [], timer: null, center: map.getCenter(), zoom: map.getZoom() };
+      group.removeLayers(members);
+      map.fitBounds(clusterBounds, { padding: [28, 28], maxZoom: 18 });
+      onProgress(Math.max(0, position - members.length));
+      const addMembers = () => {
+        if (!open) return;
+        const end = Math.min(open.rendered.length + 2000, members.length);
+        for (let i = open.rendered.length; i < end; i++) {
+          map.addLayer(members[i]);
+          members[i].on('click', onMarkerClick);
+          open.rendered.push(members[i]);
+        }
+        onProgress(Math.max(0, position - members.length + end));
+        if (end < members.length) open.timer = setTimeout(addMembers, 0);
+      };
+      open.timer = setTimeout(addMembers, 0);
+    };
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape' || !open) return;
+      event.preventDefault();
+      closeCluster();
+      map.getContainer().focus();
+    };
+    const onPopupClose = () => setPopup(null);
+    group.on('click', ({ layer }) => showPopup(layer));
+    group.on('clusterclick', openCluster);
+    group.on('clusterkeypress', (event) => {
+      if (event.originalEvent?.key === 'Enter' || event.originalEvent?.key === ' ') {
+        event.originalEvent.preventDefault();
+        openCluster(event);
+      }
+    });
+    document.addEventListener('keydown', onKeyDown);
+    map.on('popupclose', onPopupClose);
+
+    const addBatch = () => {
+      if (cancelled) return;
+      const batch = [];
+      const end = Math.min(position + 2000, networks.length);
+      for (; position < end; position++) {
+        const n = networks[position];
+        const marker = L.circleMarker([n.lat, n.lng], {
+          renderer,
+          radius: 4,
+          className: 'network-marker',
+          color: '#0b0e14',
+          weight: 1,
+          fillColor: n.type === 'BT' ? COLOR_BT : n.type === 'CELL' ? COLOR_CELL : COLOR_WIFI,
+          fillOpacity: 0.85,
+        });
+        marker.network = n;
+        batch.push(marker);
+      }
+      group.addLayers(batch);
+      onProgress(position);
+      if (position < networks.length) timer = setTimeout(addBatch, 0);
+    };
+    timer = setTimeout(addBatch, 0);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (open) {
+        clearTimeout(open.timer);
+        for (const marker of open.rendered) map.removeLayer(marker);
+      }
+      document.removeEventListener('keydown', onKeyDown);
+      map.off('popupclose', onPopupClose);
+      map.closePopup();
+      setPopup(null);
+      map.removeLayer(group);
+    };
+  }, [networks, map, onProgress]);
+  useLayoutEffect(() => { popup?.layer.update(); }, [popup]);
+
+  return popup && createPortal(<NetworkPopup n={popup.network} />, popup.element);
+}
+
+function FocusMarker({ focus }) {
+  const map = useMap();
+  const [popup, setPopup] = useState(null);
+  useEffect(() => {
+    if (!focus?.net) return;
+    const n = focus.net;
+    const marker = L.circleMarker([n.lat, n.lng], {
+      radius: 6, color: '#fff', weight: 2,
+      fillColor: n.type === 'BT' ? COLOR_BT : n.type === 'CELL' ? COLOR_CELL : COLOR_WIFI,
+      fillOpacity: 1,
+    }).addTo(map);
+    const content = document.createElement('div');
+    const layer = L.popup({ minWidth: 230 }).setLatLng(marker.getLatLng()).setContent(content);
+    map.openPopup(layer);
+    setPopup({ content, layer });
+    const onClose = () => setPopup(null);
+    map.on('popupclose', onClose);
+    return () => {
+      map.off('popupclose', onClose);
+      map.removeLayer(marker);
+      map.closePopup();
+      setPopup(null);
+    };
+  }, [focus, map]);
+  useLayoutEffect(() => { popup?.layer.update(); }, [popup]);
+  return popup && focus?.net && createPortal(<NetworkPopup n={focus.net} />, popup.content);
+}
+
 export default function MapView({ networks, bounds, focus }) {
   const t = useLanguage();
   const [tile, setTile] = useState('sat');
+  const [loaded, setLoaded] = useState(0);
+  const counts = useMemo(() => ({
+    wifi: networks.filter((n) => n.type === 'WIFI').length,
+    bt: networks.filter((n) => n.type === 'BT').length,
+    cell: networks.filter((n) => n.type === 'CELL').length,
+  }), [networks]);
+  const activeFocus = useMemo(() => focus?.net && networks.includes(focus.net) ? focus : null, [networks, focus]);
+  useEffect(() => { setLoaded(0); }, [networks]);
 
   return (
     <div className="card !p-0 relative overflow-hidden">
@@ -119,51 +273,33 @@ export default function MapView({ networks, bounds, focus }) {
             url={TILES[tile]}
           />
           <FitBounds points={bounds} />
-          <FlyTo focus={focus} />
+          <FlyTo focus={activeFocus} />
 
-          <MarkerClusterGroup
-            chunkedLoading
-            maxClusterRadius={60}
-            showCoverageOnHover={false}
-            spiderfyOnMaxZoom
-            iconCreateFunction={createClusterIcon}
-          >
-            {networks.map((n, i) => (
-              <CircleMarker
-                key={`${n.mac || i}-${i}`}
-                center={[n.lat, n.lng]}
-                radius={n.type === 'BT' ? 5 : n.type === 'CELL' ? 6 : 4}
-                pathOptions={{
-                  className: 'network-marker',
-                  color: '#0b0e14',
-                  weight: 1,
-                  fillColor: n.type === 'BT' ? COLOR_BT : n.type === 'CELL' ? COLOR_CELL : COLOR_WIFI,
-                  fillOpacity: 0.85,
-                }}
-              >
-                <Popup>
-                  <NetworkPopup n={n} />
-                </Popup>
-              </CircleMarker>
-            ))}
-          </MarkerClusterGroup>
+          <NetworkMarkers networks={networks} onProgress={setLoaded} />
+          <FocusMarker focus={activeFocus} />
         </MapContainer>
       </div>
+      {loaded < networks.length && (
+        <div className="px-4 py-2 text-xs text-gray-300">
+          <label htmlFor="map-progress">{t('Cargando puntos en el mapa')}: {fmtInt(loaded)} {t('de')} {fmtInt(networks.length)}</label>
+          <progress id="map-progress" value={loaded} max={networks.length} className="processing-progress mt-1.5 w-full" />
+        </div>
+      )}
 
       {/* Leyenda */}
       <div className="map-legend pointer-events-none">
         <div className="font-semibold text-gray-200 mb-1.5">{t('Leyenda')}</div>
         <div className="flex items-center gap-2">
           <span className="w-3 h-3 rounded-full" style={{ background: COLOR_WIFI }} />
-          <span>WiFi ({fmtInt(networks.filter((x) => x.type === 'WIFI').length)})</span>
+          <span>WiFi ({fmtInt(counts.wifi)})</span>
         </div>
         <div className="flex items-center gap-2 mt-1">
           <span className="w-3 h-3 rounded-full" style={{ background: COLOR_BT }} />
-          <span>Bluetooth ({fmtInt(networks.filter((x) => x.type === 'BT').length)})</span>
+          <span>Bluetooth ({fmtInt(counts.bt)})</span>
         </div>
         <div className="flex items-center gap-2 mt-1">
           <span className="w-3 h-3 rounded-full" style={{ background: COLOR_CELL }} />
-          <span>{t('Celular/otras')} ({fmtInt(networks.filter((x) => x.type === 'CELL').length)})</span>
+          <span>{t('Celular/otras')} ({fmtInt(counts.cell)})</span>
         </div>
       </div>
 
